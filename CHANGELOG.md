@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.7.0...v1.8.0) (2026-12-02)
+
+
+### Features
+
+* SDK 2.74.0 with tagged posts and Snapchat link stickers ([#10](https://github.com/bundleglobal/bundlesocial-cli/issues/10)) ([16dfd7c](https://github.com/bundleglobal/bundlesocial-cli/commit/16dfd7c131e643d00950c31b1fdef2542bf97ff1))
+
 # [1.7.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.6.0...v1.7.0) (2026-11-24)
 
 
