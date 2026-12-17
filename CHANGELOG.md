@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.8.0...v1.9.0) (2026-12-17)
+
+
+### Features
+
+* SDK 2.79.0, Facebook AI label after publishing, TikTok videos up to 60 min ([#14](https://github.com/bundleglobal/bundlesocial-cli/issues/14)) ([985b4c2](https://github.com/bundleglobal/bundlesocial-cli/commit/985b4c246a62d182670870f21c0e27ee784131ad))
+
 # [1.8.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.7.0...v1.8.0) (2026-12-02)
 
 
