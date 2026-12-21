@@ -1,3 +1,10 @@
+# [1.10.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.9.0...v1.10.0) (2026-12-21)
+
+
+### Features
+
+* SDK 2.80.0, Instagram caption polls ([#15](https://github.com/bundleglobal/bundlesocial-cli/issues/15)) ([1aae346](https://github.com/bundleglobal/bundlesocial-cli/commit/1aae34612e37e6cc7fba476d91da4ca2e693fb17))
+
 # [1.9.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.8.0...v1.9.0) (2026-12-17)
 
 
