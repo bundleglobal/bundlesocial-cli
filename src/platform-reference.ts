@@ -320,6 +320,19 @@ const POST: Record<Platform, OperationReference> = {
         notes: "Reels only — get an audio_id from `integrations:trigger instagram:audio`. Volumes 0–100.",
       },
       { name: "isAiGenerated", type: "boolean", required: false, notes: "Adds Instagram's AI content label." },
+      {
+        name: "poll",
+        type: "{ optionA: string, optionB: string, optionC?: string, optionD?: string }",
+        required: false,
+        notes:
+          "Caption poll: 2–4 options, 1–25 chars each. The caption (`text`) is the question, so a poll needs one. Feed photos, carousels and Reels only, not Stories. Accounts connected via Facebook Login only. Cannot be changed after publishing.",
+      },
+      {
+        name: "isPollDurationExtended",
+        type: "boolean",
+        required: false,
+        notes: "Keep the poll open longer than Instagram's default voting time. Only together with `poll`.",
+      },
     ],
     example: { INSTAGRAM: { type: "REEL", text: "BTS", shareToFeed: true, thumbnailOffset: 1500 } },
   },
@@ -568,7 +581,7 @@ const NOTES: Partial<Record<Platform, string[]>> = {
   YOUTUBE: ["There is no `categoryId` in the post `data`; fetch categories with `integrations:trigger youtube:categories`."],
   INSTAGRAM: [
     "Account types are connected via Facebook or directly via Instagram (instagramConnectionMethod on the integration).",
-    "brandedContentSponsors and business discovery only work for accounts connected through Facebook Login.",
+    "brandedContentSponsors, poll and business discovery only work for accounts connected through Facebook Login.",
   ],
   GOOGLE_BUSINESS: ["Set the location up in the dashboard first; details/categories/hours are managed via `integrations:trigger` helpers."],
   SNAPCHAT: [

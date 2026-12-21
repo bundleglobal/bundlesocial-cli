@@ -162,12 +162,18 @@ Mentions: discover URNs with `integrations:trigger linkedin:mentions --data '{"q
 | `brandedContentSponsors` | string[] | Up to 2 Instagram usernames to tag as paid-partnership sponsors. Accounts connected via Facebook Login only. |
 | `musicSoundInfo` | `{ musicSoundId, musicSoundVolume?, videoOriginalSoundVolume? }` | Reels only — get an `audio_id` from `integrations:trigger instagram:audio --data '{"audioType":"music","searchQuery":"..."}'`. Volumes 0–100. |
 | `isAiGenerated` | boolean | Adds Instagram's AI content label. |
+| `poll` | `{ optionA, optionB, optionC?, optionD? }` | Caption poll: 2–4 options, 1–25 chars each. The caption (`text`) is the question, so a poll needs one. Feed photos, carousels and Reels only, not Stories. Accounts connected via Facebook Login only. Cannot be changed after publishing. |
+| `isPollDurationExtended` | boolean | Keep the poll open longer than Instagram's default voting time. Only together with `poll`. |
 
 Account types are connected via Facebook or directly via Instagram (`instagramConnectionMethod` on the integration).
-`brandedContentSponsors` and business discovery only work for accounts connected through Facebook Login.
+`brandedContentSponsors`, `poll` and business discovery only work for accounts connected through Facebook Login.
 
 ```json
 { "INSTAGRAM": { "type": "REEL", "text": "BTS", "shareToFeed": true, "thumbnailOffset": 1500 } }
+```
+
+```json
+{ "INSTAGRAM": { "type": "POST", "text": "Which one should we ship?", "uploadIds": ["<id>"], "poll": { "optionA": "Blue", "optionB": "Green" } } }
 ```
 
 ```json
