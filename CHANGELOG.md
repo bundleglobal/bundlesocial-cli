@@ -1,3 +1,10 @@
+# [1.11.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.10.0...v1.11.0) (2026-12-29)
+
+
+### Features
+
+* posting queue, post validation and older posts in imports ([#16](https://github.com/bundleglobal/bundlesocial-cli/issues/16)) ([238f96b](https://github.com/bundleglobal/bundlesocial-cli/commit/238f96b597cddd568f7ba785839b55d6a22eee9e))
+
 # [1.10.0](https://github.com/bundleglobal/bundlesocial-cli/compare/v1.9.0...v1.10.0) (2026-12-21)
 
 
