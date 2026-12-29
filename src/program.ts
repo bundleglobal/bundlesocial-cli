@@ -3,6 +3,7 @@ import pkg from "../package.json";
 import { emitError } from "./output";
 import { registerIntegrationsCommands } from "./commands/integrations";
 import { registerPostsCommands } from "./commands/posts";
+import { registerQueueCommands } from "./commands/queue";
 import { registerPostImportsCommands } from "./commands/post-imports";
 import { registerPostCsvCommands } from "./commands/post-csv";
 import { registerCommentsCommands } from "./commands/comments";
@@ -74,6 +75,7 @@ export function buildProgram(): Command {
 
   registerIntegrationsCommands(program);
   registerPostsCommands(program);
+  registerQueueCommands(program);
   registerPostImportsCommands(program);
   registerPostCsvCommands(program);
   registerCommentsCommands(program);

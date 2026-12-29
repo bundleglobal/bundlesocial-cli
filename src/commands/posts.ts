@@ -5,6 +5,7 @@ import type {
   PostGetReconnectSocialAccountCandidatesData,
   PostReconnectSocialAccountData,
   PostUpdateData,
+  PostValidateData,
 } from "bundlesocial";
 import { safeAction } from "../program";
 import { createContext, resolveTeamId, type CliContext } from "../context";
@@ -16,6 +17,7 @@ import { buildPostData, deriveTitle, parseJsonObject, resolveDataArgument, resol
 type PostCreateBody = NonNullable<PostCreateData["requestBody"]>;
 type PostData = PostCreateBody["data"];
 type PostUpdateBody = NonNullable<PostUpdateData["requestBody"]>;
+type PostValidateBody = NonNullable<PostValidateData["requestBody"]>;
 type ReconnectPlatform = NonNullable<PostReconnectSocialAccountData["requestBody"]>["type"];
 type PostFirstComment = NonNullable<NonNullable<PostCreateBody["firstComment"]>>;
 
@@ -94,6 +96,14 @@ function addComposeOptions(command: Command): Command {
     );
 }
 
+/** A post goes out either at --date or at the next queue slot. */
+function resolveWhen(date: string | undefined, queue: boolean | undefined): { postDate: string } | { addToQueue: true } {
+  if (date && queue) throw new CliError("INVALID_INPUT", "Pass either --date or --queue, not both.");
+  if (queue) return { addToQueue: true };
+  if (!date) throw new CliError("INVALID_INPUT", "Pass --date, or --queue to use the team's posting queue.");
+  return { postDate: toIsoDate(date, "--date") };
+}
+
 interface ComposedPost {
   ctx: CliContext;
   teamId: string;
@@ -166,17 +176,20 @@ export function registerPostsCommands(program: Command): void {
     program
       .command("posts:schedule")
       .summary("schedule a post for a future date")
-      .description("Schedule a post to be published at a given date/time on one or more connected integrations."),
+      .description(
+        "Schedule a post to be published at a given date/time, or at the next free slot of the team's posting queue (--queue), on one or more connected integrations.",
+      ),
   )
-    .requiredOption("-d, --date <iso8601>", "when to publish, ISO 8601 (e.g. 2026-06-01T09:00:00Z)")
+    .option("-d, --date <iso8601>", "when to publish, ISO 8601 (e.g. 2026-06-01T09:00:00Z); required unless --queue is set")
+    .option("--queue", "publish at the next free slot of the team's posting queue (see queue:get)")
     .action(
-      safeAction(async (opts: ComposeOptions & { date: string }, command: Command) => {
-        const postDate = toIsoDate(opts.date, "--date");
+      safeAction(async (opts: ComposeOptions & { date?: string; queue?: boolean }, command: Command) => {
+        const when = resolveWhen(opts.date, opts.queue);
         const { ctx, teamId, platforms, data, title } = await composePost(command.optsWithGlobals(), opts);
         const requestBody: PostCreateBody = {
           teamId,
           title,
-          postDate,
+          ...when,
           status: "SCHEDULED",
           socialAccountTypes: platforms,
           data,
@@ -191,6 +204,35 @@ export function registerPostsCommands(program: Command): void {
 
   addComposeOptions(
     program
+      .command("posts:validate")
+      .summary("check a post without creating it")
+      .description(
+        "Check whether a post is correct before creating it. The post isn't saved or published, but files passed with --media are uploaded to your media library. Prints `valid` and the first problem of every platform.",
+      ),
+  )
+    .option("-d, --date <iso8601>", "when the post would go out, ISO 8601 (defaults to now)")
+    .option("--queue", "check the post for the team's posting queue instead of a date")
+    .action(
+      safeAction(async (opts: ComposeOptions & { date?: string; queue?: boolean }, command: Command) => {
+        const when = resolveWhen(opts.date ?? (opts.queue ? undefined : new Date().toISOString()), opts.queue);
+        const { ctx, teamId, platforms, data, title } = await composePost(command.optsWithGlobals(), opts);
+        const requestBody: PostValidateBody = {
+          teamId,
+          title,
+          ...when,
+          status: "SCHEDULED",
+          socialAccountTypes: platforms,
+          data,
+        };
+        if (opts.referenceKey !== undefined) requestBody.referenceKey = opts.referenceKey;
+        const firstComment = buildFirstComment(opts.firstComment, platforms);
+        if (firstComment) requestBody.firstComment = firstComment;
+        emitResult(await ctx.client.post.postValidate({ requestBody }), ctx.pretty);
+      }),
+    );
+
+  addComposeOptions(
+    program
       .command("posts:update")
       .summary("update an existing post")
       .description(
@@ -199,9 +241,13 @@ export function registerPostsCommands(program: Command): void {
   )
     .argument("<id>", "post id")
     .option("-d, --date <iso8601>", "new publish date, ISO 8601")
+    .option("--queue", "move the post to the next free slot of the team's posting queue; also schedules a draft")
     .option("--status <status>", "new status: DRAFT | SCHEDULED")
     .action(
-      safeAction(async (id: string, opts: ComposeOptions & { date?: string; status?: string }, command: Command) => {
+      safeAction(async (id: string, opts: ComposeOptions & { date?: string; queue?: boolean; status?: string }, command: Command) => {
+        if (opts.queue && (opts.date || opts.status?.trim().toUpperCase() === "DRAFT")) {
+          throw new CliError("INVALID_INPUT", "--queue can't be combined with --date or with --status DRAFT.");
+        }
         const ctx = createContext(command.optsWithGlobals());
         const teamId = await resolveTeamId(ctx);
         const dataArg = resolveDataArgument(opts.data, opts.dataFile);
@@ -231,6 +277,10 @@ export function registerPostsCommands(program: Command): void {
         }
         if (opts.date) requestBody.postDate = toIsoDate(opts.date, "--date");
         if (opts.status) requestBody.status = opts.status.trim().toUpperCase() as PostUpdateBody["status"];
+        if (opts.queue) {
+          requestBody.addToQueue = true;
+          requestBody.status = "SCHEDULED";
+        }
         if (platforms && platforms.length > 0) requestBody.socialAccountTypes = platforms as PostUpdateBody["socialAccountTypes"];
         if (wantsDataChange && platforms && platforms.length > 0) {
           const mediaUploadIds = await uploadMediaRefs(ctx, teamId, opts.media ?? []);
@@ -244,7 +294,7 @@ export function registerPostsCommands(program: Command): void {
         if (Object.keys(requestBody).length === 0) {
           throw new CliError(
             "NOTHING_TO_UPDATE",
-            "Nothing to update — pass at least one of --title, --date, --status, --content, --media, --platform-settings, --data, --data-file, --reference-key, --first-comment, --integration-id/--platform.",
+            "Nothing to update — pass at least one of --title, --date, --queue, --status, --content, --media, --platform-settings, --data, --data-file, --reference-key, --first-comment, --integration-id/--platform.",
           );
         }
         emitResult(await ctx.client.post.postUpdate({ id, requestBody }), ctx.pretty);
