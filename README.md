@@ -103,13 +103,34 @@ Platform name aliases: `x`/`twitter`, `tiktok`, `youtube`/`yt`, `instagram`/`ig`
 
 ### `posts:schedule`
 
-Same as `posts:create`, plus a required `--date`.
+Same as `posts:create`, plus `--date`, or `--queue` for the next free slot of the team's [posting queue](#posting-queue).
 
 ```bash
 bundlesocial posts:schedule -c "Tomorrow 9am UTC" -i linkedin -i x -d 2026-06-01T09:00:00Z
 bundlesocial posts:schedule -c "Reel drop" -i instagram -m ./reel.mp4 \
   --platform-settings '{"INSTAGRAM":{"type":"REEL","shareToFeed":true}}' -d 2026-06-02T15:30:00Z
+bundlesocial posts:schedule -c "Weekly tip" -i linkedin --queue
 ```
+
+### `posts:validate`
+
+Check a post without creating it. Takes the `posts:create` compose flags, `-d, --date` (defaults to now) and `--queue`. Prints `valid` and the first problem of every platform. The exit code is `0` for an invalid post too, so read `valid`. Files passed with `--media` are uploaded to your media library.
+
+```bash
+bundlesocial posts:validate -c "Launch day" -i x -i linkedin
+```
+
+### Posting queue
+
+Weekly publishing slots of a team. `posts:schedule --queue` and `posts:update <id> --queue` take the next free one.
+
+```bash
+bundlesocial queue:get
+bundlesocial queue:set --timezone Europe/Warsaw --slot "monday 09:00" --slot "thu 17:30"
+bundlesocial queue:set --timezone Europe/Warsaw --clear
+```
+
+`queue:set` replaces every slot, so pass all the ones to keep. Posts that are already scheduled keep their dates.
 
 ### `posts:list`
 
@@ -134,7 +155,7 @@ bundlesocial posts:update post_abc123 -c "Updated copy" --date 2026-06-05T12:00:
 bundlesocial posts:update post_abc123 -i x -i bluesky -c "Now also on Bluesky"
 ```
 
-Flags: the `posts:create` compose flags (`-c`, `-i/-p`, `-m`, `--platform-settings`, `--data`, `--data-file`, `--title`, `--reference-key`, `--first-comment`) plus `-d, --date <iso>` and `--status <DRAFT|SCHEDULED>`.
+Flags: the `posts:create` compose flags (`-c`, `-i/-p`, `-m`, `--platform-settings`, `--data`, `--data-file`, `--title`, `--reference-key`, `--first-comment`) plus `-d, --date <iso>`, `--queue` and `--status <DRAFT|SCHEDULED>`.
 
 ### `posts:get <id>` / `posts:delete <id>` / `posts:retry <id>`
 
@@ -252,7 +273,7 @@ bundlesocial integrations:portal-link -p x -p instagram -p linkedin --expires-in
 
 | Command | Description |
 |---|---|
-| `posts:import -p <platform> --count <n> [--with-analytics] [--import-carousels] [--surface <s>] [--media-type <t>]` | Start an async import of an account's recent posts (post history) into bundle.social. Platforms: FACEBOOK, INSTAGRAM, THREADS, TIKTOK, YOUTUBE, LINKEDIN, PINTEREST, REDDIT, MASTODON, BLUESKY, TWITTER, SNAPCHAT. |
+| `posts:import -p <platform> --count <n> [--with-analytics] [--import-carousels] [--surface <s>] [--media-type <t>] [--include-older]` | Start an async import of an account's recent posts (post history) into bundle.social. Platforms: FACEBOOK, INSTAGRAM, THREADS, TIKTOK, YOUTUBE, LINKEDIN, PINTEREST, REDDIT, MASTODON, BLUESKY, TWITTER, SNAPCHAT. |
 | `posts:imports [-p <platform>]` | List post-history import statuses for the team. |
 | `posts:import:get <importId>` | Fetch a single post-history import. |
 | `posts:import:posts -p <platform> [--limit <n>] [--offset <n>]` | List imported posts (with analytics) for an account. |

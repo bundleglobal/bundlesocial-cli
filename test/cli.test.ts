@@ -35,6 +35,9 @@ const mocks = vi.hoisted(() => {
       postDelete: vi.fn(),
       postUpdate: vi.fn(),
       postRetry: vi.fn(),
+      postValidate: vi.fn(),
+      postGetQueue: vi.fn(),
+      postSetQueue: vi.fn(),
     },
     comment: {
       commentCreate: vi.fn(),
@@ -190,6 +193,9 @@ describe("meta", () => {
       "integrations:to-delete",
       "posts:create",
       "posts:schedule",
+      "posts:validate",
+      "queue:get",
+      "queue:set",
       "posts:list",
       "posts:get",
       "posts:delete",
@@ -406,6 +412,69 @@ describe("posts:schedule", () => {
     const { json, exitCode } = await runCli(["posts:schedule", "-c", "Soon", "-i", "x", "-d", "not-a-date"]);
     expect(exitCode).toBe(1);
     expect(json).toMatchObject({ error: { code: "INVALID_DATE" } });
+  });
+});
+
+describe("posting queue", () => {
+  it("posts:schedule --queue sends addToQueue instead of a date", async () => {
+    client.post.postCreate.mockResolvedValue({ id: "post_3" });
+    const { exitCode } = await runCli(["posts:schedule", "-c", "Soon", "-i", "linkedin", "--queue"]);
+    expect(exitCode).toBe(0);
+    const body = client.post.postCreate.mock.calls[0][0].requestBody;
+    expect(body).toMatchObject({ addToQueue: true, status: "SCHEDULED" });
+    expect(body).not.toHaveProperty("postDate");
+  });
+
+  it("posts:schedule needs exactly one of --date and --queue", async () => {
+    for (const extra of [[], ["--queue", "-d", "2026-06-01T09:00:00Z"]]) {
+      const { json, exitCode } = await runCli(["posts:schedule", "-c", "Soon", "-i", "x", ...extra]);
+      expect(exitCode).toBe(1);
+      expect(json).toMatchObject({ error: { code: "INVALID_INPUT" } });
+    }
+    expect(client.post.postCreate).not.toHaveBeenCalled();
+  });
+
+  it("posts:update --queue schedules a draft", async () => {
+    client.post.postUpdate.mockResolvedValue({ id: "post_1" });
+    await runCli(["posts:update", "post_1", "--queue"]);
+    expect(client.post.postUpdate).toHaveBeenCalledWith({ id: "post_1", requestBody: { addToQueue: true, status: "SCHEDULED" } });
+    const { json } = await runCli(["posts:update", "post_1", "--queue", "--status", "draft"]);
+    expect(json).toMatchObject({ error: { code: "INVALID_INPUT" } });
+  });
+
+  it("reads, replaces and clears the slots", async () => {
+    client.post.postGetQueue.mockResolvedValue({ timezone: null, slots: [], nextSlots: [] });
+    client.post.postSetQueue.mockResolvedValue({ timezone: "Europe/Warsaw", slots: [], nextSlots: [] });
+    await runCli(["queue:get"]);
+    expect(client.post.postGetQueue).toHaveBeenCalledWith({ teamId: "team_test" });
+    await runCli(["queue:set", "--timezone", "Europe/Warsaw", "--slot", "monday 09:00", "--slot", "Thu 17:30"]);
+    expect(client.post.postSetQueue).toHaveBeenLastCalledWith({
+      teamId: "team_test",
+      requestBody: { timezone: "Europe/Warsaw", slots: [{ day: "MONDAY", time: "09:00" }, { day: "THURSDAY", time: "17:30" }] },
+    });
+    await runCli(["queue:set", "--timezone", "Europe/Warsaw", "--clear"]);
+    expect(client.post.postSetQueue).toHaveBeenLastCalledWith({ teamId: "team_test", requestBody: { timezone: "Europe/Warsaw", slots: [] } });
+  });
+
+  it("queue:set refuses a bad slot and a call without slots", async () => {
+    const bad = await runCli(["queue:set", "--timezone", "Europe/Warsaw", "--slot", "monday 9am"]);
+    expect(bad.json).toMatchObject({ error: { code: "INVALID_SLOT" } });
+    const none = await runCli(["queue:set", "--timezone", "Europe/Warsaw"]);
+    expect(none.json).toMatchObject({ error: { code: "INVALID_INPUT" } });
+    expect(client.post.postSetQueue).not.toHaveBeenCalled();
+  });
+});
+
+describe("posts:validate", () => {
+  it("checks the post and creates nothing", async () => {
+    client.post.postValidate.mockResolvedValue({ valid: false, errors: [{ platform: "TWITTER", path: null, message: "No account" }] });
+    const { json, exitCode } = await runCli(["posts:validate", "-c", "Hi", "-i", "x"]);
+    expect(exitCode).toBe(0);
+    const body = client.post.postValidate.mock.calls[0][0].requestBody;
+    expect(body).toMatchObject({ teamId: "team_test", status: "SCHEDULED", socialAccountTypes: ["TWITTER"], data: { TWITTER: { text: "Hi" } } });
+    expect(typeof body.postDate).toBe("string");
+    expect(json).toMatchObject({ valid: false });
+    expect(client.post.postCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -1071,10 +1140,10 @@ describe("comment imports", () => {
 describe("post imports", () => {
   it("starts a post-history import", async () => {
     client.postImport.postImportCreate.mockResolvedValue({ id: "phi_1" });
-    const { json, exitCode } = await runCli(["posts:import", "-p", "tiktok", "--count", "10", "--with-analytics"]);
+    const { json, exitCode } = await runCli(["posts:import", "-p", "tiktok", "--count", "10", "--with-analytics", "--include-older"]);
     expect(exitCode).toBe(0);
     expect(client.postImport.postImportCreate).toHaveBeenCalledWith({
-      requestBody: { teamId: "team_test", socialAccountType: "TIKTOK", count: 10, withAnalytics: true },
+      requestBody: { teamId: "team_test", socialAccountType: "TIKTOK", count: 10, withAnalytics: true, includeOlder: true },
     });
     expect(json).toMatchObject({ id: "phi_1" });
   });

@@ -53,7 +53,9 @@ All commands accept the global flags `--api-key <key>`, `--api-url <url>`, `--te
 | `integrations:copy --from-team-id <id> --to-team-id <id> -p <platform...> [--reset-channel]` | Copy connected accounts between teams. |
 | `integrations:to-delete [--page <n>] [--page-size <n>]` | List accounts scheduled for deletion. |
 | `posts:create` | Publish a post **now** (or `--draft`). |
-| `posts:schedule` | Schedule a post for a future ISO-8601 `--date`. |
+| `posts:schedule` | Schedule a post for a future ISO-8601 `--date`, or with `--queue` for the next free slot of the posting queue. |
+| `posts:validate` | Check a post without creating it. Read `valid` in the output; `errors` has the first problem of every platform. |
+| `queue:get` / `queue:set --timezone <iana> --slot "monday 09:00" [--slot ...]` | Read or **replace** the team's weekly publishing slots (`--clear` removes all). |
 | `posts:update <id>` | Update a post — only the fields you pass change (title, date, status, content, media, platform settings, platforms). If you change content without `-i`/`-p`, the post's current platforms are reused. |
 | `posts:list` | List recent posts, newest first, with filters. |
 | `posts:get <id>` | Fetch one post by id. |
@@ -62,7 +64,7 @@ All commands accept the global flags `--api-key <key>`, `--api-url <url>`, `--te
 | `posts:get-by-reference-key <key>` | Fetch a post by the `--reference-key` you set on it, instead of its bundle.social id. |
 | `posts:reconnect-candidates -p <platform> [--limit <n>] [--offset <n>]` | List draft/scheduled posts that lost their social account after a disconnect. |
 | `posts:reconnect -p <platform> [--post-id <id...>]` | Reattach those posts to the newly connected account of that platform (all candidates by default). |
-| `posts:import -p <platform> --count <n> [--with-analytics] [--import-carousels] [--surface <s>] [--media-type <t>]` | Start an async import of an account's recent posts (post history). Platforms: FACEBOOK, INSTAGRAM, THREADS, TIKTOK, YOUTUBE, LINKEDIN, PINTEREST, REDDIT, MASTODON, BLUESKY, TWITTER, SNAPCHAT. |
+| `posts:import -p <platform> --count <n> [--with-analytics] [--import-carousels] [--surface <s>] [--media-type <t>] [--include-older]` | Start an async import of an account's recent posts (post history). Platforms: FACEBOOK, INSTAGRAM, THREADS, TIKTOK, YOUTUBE, LINKEDIN, PINTEREST, REDDIT, MASTODON, BLUESKY, TWITTER, SNAPCHAT. |
 | `posts:imports [-p <platform>]` / `posts:import:get <importId>` | List post-history import statuses / fetch one. |
 | `posts:import:posts -p <platform> [--limit <n>] [--offset <n>]` | List imported posts (with analytics) for an account. |
 | `posts:import:delete-posts --id <id...>` / `posts:import:retry <importId>` | Bulk-delete imported posts / retry a failed import. |
@@ -105,7 +107,8 @@ All commands accept the global flags `--api-key <key>`, `--api-url <url>`, `--te
 - `--reference-key "<key>"` — your own identifier for the post; fetch it later with `posts:get-by-reference-key` instead of storing bundle.social ids.
 - `--first-comment "<text>"` or `--first-comment '{"INSTAGRAM":"…"}'` — a comment published as soon as the post goes live. Plain text applies to every comment-capable target; the JSON form targets specific platforms. Comment-capable platforms only.
 - `--draft` (create only) — save without publishing.
-- `-d, --date <iso8601>` — required for `posts:schedule`; on `posts:update` it changes the publish date. E.g. `2026-06-01T09:00:00Z`.
+- `-d, --date <iso8601>` — required for `posts:schedule` unless you pass `--queue`; on `posts:update` it changes the publish date. E.g. `2026-06-01T09:00:00Z`.
+- `--queue` (schedule, update and validate) — use the next free slot of the team's posting queue instead of a date.
 - `--status <DRAFT|SCHEDULED>` (update only) — move a post between draft and scheduled.
 
 **Tip:** before posting to Reddit, run `integrations:trigger reddit:requirements --data '{"subreddit":"r/<sub>"}'` and `reddit:flairs` — set `sr` and (if required) `flairId` in `--platform-settings`. Same for YouTube `categoryId` (`youtube:categories`).
@@ -191,7 +194,7 @@ Match on `error.code`:
 - `NO_TEAMS` — the org has no teams; the user must create one in the dashboard.
 - `NO_TARGET` — `posts:create`/`posts:schedule`/`comments:create` was called without `-i`/`-p` (or a `--data` with platform keys, or a post with no usable platforms). Add a target.
 - `NO_CONTENT` — `comments:create` was called without any `-c`. Add at least one.
-- `NOTHING_TO_UPDATE` — `posts:update` was called with no fields to change. Pass at least one of `--title/--date/--status/--content/--media/--platform-settings/--data/--data-file/--reference-key/--first-comment/--integration-id`.
+- `NOTHING_TO_UPDATE` — `posts:update` was called with no fields to change. Pass at least one of `--title/--date/--queue/--status/--content/--media/--platform-settings/--data/--data-file/--reference-key/--first-comment/--integration-id`.
 - `COMMENTS_NOT_SUPPORTED` — `--first-comment` (or a comment command) targeted a platform without a comments API. Drop that platform or use the JSON form of `--first-comment` to target only comment-capable ones.
 - `UNKNOWN_PLATFORM` — a `-i`/`-p`/`--platform` value isn't a recognised platform name. Use one of the aliases above, or pass an integration id from `integrations:list`.
 - `INTEGRATION_NOT_FOUND` — the integration id doesn't exist on this team. `details.availableIntegrations` lists valid ones; the user may need to connect the account in the dashboard first.

@@ -25,6 +25,7 @@ export function registerPostImportsCommands(program: Command): void {
     .option("--import-carousels", "import carousel posts (Instagram)")
     .option("--surface <surface>", `Instagram only: ${SURFACES.join(" | ")}`)
     .option("--media-type <type>", `Instagram only: ${MEDIA_TYPES.join(" | ")}`)
+    .option("--include-older", "read past posts that are already imported, to reach older ones")
     .action(
       safeAction(
         async (
@@ -35,6 +36,7 @@ export function registerPostImportsCommands(program: Command): void {
             importCarousels?: boolean;
             surface?: string;
             mediaType?: string;
+            includeOlder?: boolean;
           },
           command: Command,
         ) => {
@@ -50,6 +52,7 @@ export function registerPostImportsCommands(program: Command): void {
             ...(opts.importCarousels ? { importCarousels: true } : {}),
             ...(opts.surface ? { surface: opts.surface.trim().toUpperCase() as PostImportBody["surface"] } : {}),
             ...(opts.mediaType ? { mediaType: opts.mediaType.trim().toUpperCase() as PostImportBody["mediaType"] } : {}),
+            ...(opts.includeOlder ? { includeOlder: true } : {}),
           };
           emitResult(await ctx.client.postImport.postImportCreate({ requestBody }), ctx.pretty);
         },
